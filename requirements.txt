@@ -1,0 +1,6 @@
+beautifulsoup4==4.15.0
+html5lib==1.1
+linkify-it-py==2.0.3
+markdown-it-py==3.0.0
+Pygments==2.21.0
+PyYAML==6.0.5

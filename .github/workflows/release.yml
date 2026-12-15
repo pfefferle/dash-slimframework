@@ -1,0 +1,100 @@
+name: Release docset
+
+on:
+  # Check for a new version of Slim every day.
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'New version, e.g. 4.16.1 (default: the latest version of Slim 4)'
+        type: string
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check version
+        id: version
+        run: |
+          if [ -z "$VERSION" ]; then
+            # The documentation is for Slim 4, so ignore the releases of other major versions.
+            releases=$(gh api 'repos/slimphp/Slim/releases?per_page=100' --jq '.[] | select(.draft or .prerelease | not) | .tag_name')
+            VERSION=$(printf '%s\n' "$releases" | grep -xE '4\.[0-9]+\.[0-9]+' | sort -V | tail -n 1)
+          fi
+          if ! printf '%s' "$VERSION" | grep -qxE '[0-9]+\.[0-9]+\.[0-9]+'; then
+            echo "::error::The version has to look like 4.16.1"
+            exit 1
+          fi
+          released=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[].tag_name')
+          if printf '%s\n' "$released" | grep -qxF "v$VERSION"; then
+            if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+              echo "::notice::v$VERSION is already released, nothing to do"
+              exit 0
+            fi
+            echo "::error::v$VERSION already exists"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: check
+    if: needs.check.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Build docset
+        run: ./build.py
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Slim_Framework
+          path: Slim_Framework.tgz
+
+      # Runs on other branches only build the docset.
+      - name: Create release
+        if: github.ref_name == github.event.repository.default_branch
+        run: gh release create "v$VERSION" Slim_Framework.tgz --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes
+
+      # Last step, so that the feed never points to a missing release.
+      - name: Update feed
+        if: github.ref_name == github.event.repository.default_branch
+        run: |
+          cat > Slim_Framework.xml <<EOF
+          <entry>
+              <version>$VERSION</version>
+              <url>https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/Slim_Framework.tgz</url>
+          </entry>
+          EOF
+          # the old feed URL
+          { echo '<!-- Old file, please use Slim_Framework.xml instead! -->'; cat Slim_Framework.xml; } > SlimFramework.xml
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add Slim_Framework.xml SlimFramework.xml
+          git commit -m "Update feed to $VERSION"
+          git push

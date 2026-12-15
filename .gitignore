@@ -1,3 +1,5 @@
-/cache
-/slimframework.tgz
-/hts-nohup.out
+cache
+Slim_Framework.docset
+Slim_Framework.tgz
+__pycache__
+.DS_Store

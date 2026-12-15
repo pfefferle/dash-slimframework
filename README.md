@@ -1,30 +1,28 @@
 # dash-slimframework
 
-dash-slimframework is a docset for [Dash.app][] containing the latest Slim Framework documentation.
+dash-slimframework is a docset for [Dash](https://kapeli.com/dash) with the [documentation](https://www.slimframework.com/docs/v4/) of the Slim Framework 4.
 
 ![](screenshot.png)
 
 ## Installing
 
-Install by opening Dash.app preferences, switch to `Downloads`, click `+`, and enter the feed URL
+Open the preferences of Dash, switch to `Downloads`, click `+` and enter the feed URL
 `https://raw.githubusercontent.com/pfefferle/dash-slimframework/master/Slim_Framework.xml`.
 
 ## Build
 
-To rebuild or update this docset run the following commands in the following order:
+The build needs git and Python 3 with the packages from `requirements.txt` (`$ pip install -r requirements.txt`).
 
-1. `$ sh sync.sh` to grab the newest version of the documentation
-1. `$ python rebuild.py` to generate the docset from the grabbed sources
-1. `$ sh pack.sh` to build the tgz file for a new release
+`$ ./build.py` downloads the documentation to `cache`, generates `Slim_Framework.docset` and packs `Slim_Framework.tgz`. With `--cached` it uses the documentation of the last download.
 
-## Thanks
+New pages are added automatically.
 
-The [`sync.sh`][] and [`rebuild.py`][] scripts are based on [@willnorris][]' awesome [RFCDash Docset][] versions.
+## Release
 
-[Dash.app]: http://kapeli.com/dash
-[open an issue]: https://github.com/pfefferle/dash-slimframework/issues
-[`pack.sh`]: https://github.com/pfefferle/dash-slimframework/blob/master/pack.sh
-[`sync.sh`]: https://github.com/pfefferle/dash-slimframework/blob/master/sync.sh
-[`rebuild.py`]: https://github.com/pfefferle/dash-slimframework/blob/master/rebuild.py
-[@willnorris]: https://willnorris.com
-[RFCDash Docset]: https://github.com/willnorris/rfcdash
+The "Release docset" workflow checks for a new version of [Slim 4](https://github.com/slimphp/Slim/releases) every day. If there is one, it builds the docset from the latest documentation, creates the GitHub release with the same version and updates `Slim_Framework.xml` and the old feed `SlimFramework.xml`, so that Dash offers the update.
+
+To release a version by hand, run the workflow on the `master` branch. Without a version it uses the latest one of Slim 4. On any other branch, the workflow only builds the docset and attaches it to the run.
+
+## Licenses
+
+The documentation is published under [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/).
